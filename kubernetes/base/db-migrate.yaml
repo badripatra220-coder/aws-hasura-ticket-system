@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: support-desk-db-migrate
+  namespace: support-desk
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: db-migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ghcr.io/your-org/support-desk-db-migrate:2.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DB_HOST
+              value: mssql
+            - name: MSSQL_SA_PASSWORD
+              valueFrom: { secretKeyRef: { name: support-desk-secrets, key: MSSQL_SA_PASSWORD } }
+            - name: MSSQL_HASURA_PASSWORD
+              valueFrom: { secretKeyRef: { name: support-desk-secrets, key: MSSQL_HASURA_PASSWORD } }
+            - name: MSSQL_AUTH_PASSWORD
+              valueFrom: { secretKeyRef: { name: support-desk-secrets, key: MSSQL_AUTH_PASSWORD } }
+            - name: SEED_DEMO_DATA
+              valueFrom: { configMapKeyRef: { name: support-desk-config, key: SEED_DEMO_DATA } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }

@@ -1,0 +1,27 @@
+PRODUCTION CODE VERIFICATION
+Date: 2026-06-14
+
+PASS - Authentication service ESLint
+PASS - Authentication service strict TypeScript type-check
+PASS - Authentication service unit tests: 5 tests passed
+PASS - Authentication service production build
+PASS - Frontend ESLint
+PASS - Frontend strict TypeScript type-check
+PASS - Frontend unit tests: 2 tests passed
+PASS - Frontend production build: 171 modules transformed
+PASS - Repository JSON/YAML/static configuration checks
+PASS - Hasura employee/support_engineer/administrator permissions present
+PASS - No Hasura admin-secret reference in frontend source
+PASS - Clean npm ci installation for both applications
+PASS - npm audit, all dependencies: 0 vulnerabilities reported for both applications
+PASS - No unrelated PNG/JPG/WebP image files
+PASS - No real .env or Kubernetes secret file included
+
+Repository files excluding dependencies/build output: 108
+Core source/configuration lines: 3145
+
+NOT EXECUTED HERE
+- Full Docker Compose runtime integration
+- SQL Server migration execution
+- Live Hasura metadata application
+Reason: the validation environment has no Docker daemon. These must be validated on an x86-64 Docker or AWS EC2 host.

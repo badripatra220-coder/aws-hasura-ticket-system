@@ -1,0 +1,594 @@
+{
+  "version": 3,
+  "sources": [
+    {
+      "name": "support_db",
+      "kind": "mssql",
+      "configuration": {
+        "connection_info": {
+          "connection_string": {
+            "from_env": "MSSQL_DATABASE_URL"
+          },
+          "pool_settings": {
+            "max_connections": 30,
+            "idle_timeout": 180
+          }
+        }
+      },
+      "tables": [
+        {
+          "table": {
+            "schema": "dbo",
+            "name": "users"
+          },
+          "array_relationships": [
+            {
+              "name": "created_tickets",
+              "using": {
+                "foreign_key_constraint_on": {
+                  "table": {
+                    "schema": "dbo",
+                    "name": "tickets"
+                  },
+                  "column": "created_by"
+                }
+              }
+            },
+            {
+              "name": "assigned_tickets",
+              "using": {
+                "foreign_key_constraint_on": {
+                  "table": {
+                    "schema": "dbo",
+                    "name": "tickets"
+                  },
+                  "column": "assigned_to"
+                }
+              }
+            }
+          ],
+          "select_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "user_id",
+                  "full_name",
+                  "email",
+                  "role",
+                  "department",
+                  "created_at",
+                  "updated_at"
+                ],
+                "filter": {
+                  "_or": [
+                    {
+                      "user_id": {
+                        "_eq": "x-hasura-user-id"
+                      }
+                    },
+                    {
+                      "role": {
+                        "_in": [
+                          "support_engineer",
+                          "administrator"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "user_id",
+                  "full_name",
+                  "email",
+                  "role",
+                  "department",
+                  "is_active",
+                  "created_at",
+                  "updated_at"
+                ],
+                "filter": {}
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": [
+                  "user_id",
+                  "full_name",
+                  "email",
+                  "role",
+                  "department",
+                  "is_active",
+                  "last_login_at",
+                  "created_at",
+                  "updated_at"
+                ],
+                "filter": {}
+              }
+            }
+          ]
+        },
+        {
+          "table": {
+            "schema": "dbo",
+            "name": "tickets"
+          },
+          "object_relationships": [
+            {
+              "name": "creator",
+              "using": {
+                "foreign_key_constraint_on": "created_by"
+              }
+            },
+            {
+              "name": "assignee",
+              "using": {
+                "foreign_key_constraint_on": "assigned_to"
+              }
+            },
+            {
+              "name": "last_updated_user",
+              "using": {
+                "foreign_key_constraint_on": "last_updated_by"
+              }
+            }
+          ],
+          "array_relationships": [
+            {
+              "name": "comments",
+              "using": {
+                "foreign_key_constraint_on": {
+                  "table": {
+                    "schema": "dbo",
+                    "name": "ticket_comments"
+                  },
+                  "column": "ticket_id"
+                }
+              }
+            },
+            {
+              "name": "history",
+              "using": {
+                "foreign_key_constraint_on": {
+                  "table": {
+                    "schema": "dbo",
+                    "name": "ticket_history"
+                  },
+                  "column": "ticket_id"
+                }
+              }
+            }
+          ],
+          "select_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "ticket_id",
+                  "title",
+                  "description",
+                  "category",
+                  "priority",
+                  "status",
+                  "created_by",
+                  "assigned_to",
+                  "created_at",
+                  "updated_at",
+                  "resolved_at",
+                  "closed_at"
+                ],
+                "filter": {
+                  "created_by": {
+                    "_eq": "x-hasura-user-id"
+                  }
+                },
+                "allow_aggregations": true
+              }
+            },
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "ticket_id",
+                  "title",
+                  "description",
+                  "category",
+                  "priority",
+                  "status",
+                  "created_by",
+                  "assigned_to",
+                  "last_updated_by",
+                  "created_at",
+                  "updated_at",
+                  "resolved_at",
+                  "closed_at"
+                ],
+                "filter": {
+                  "_or": [
+                    {
+                      "assigned_to": {
+                        "_eq": "x-hasura-user-id"
+                      }
+                    },
+                    {
+                      "assigned_to": {
+                        "_is_null": true
+                      }
+                    }
+                  ]
+                },
+                "allow_aggregations": true
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": "*",
+                "filter": {},
+                "allow_aggregations": true
+              }
+            }
+          ],
+          "insert_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "title",
+                  "description",
+                  "category",
+                  "priority"
+                ],
+                "check": {
+                  "created_by": {
+                    "_eq": "x-hasura-user-id"
+                  }
+                },
+                "set": {
+                  "created_by": "x-hasura-user-id",
+                  "last_updated_by": "x-hasura-user-id"
+                }
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": [
+                  "title",
+                  "description",
+                  "category",
+                  "priority",
+                  "status",
+                  "created_by",
+                  "assigned_to",
+                  "resolved_at",
+                  "closed_at"
+                ],
+                "check": {},
+                "set": {
+                  "last_updated_by": "x-hasura-user-id"
+                }
+              }
+            }
+          ],
+          "update_permissions": [
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "assigned_to",
+                  "priority",
+                  "status"
+                ],
+                "filter": {
+                  "_or": [
+                    {
+                      "assigned_to": {
+                        "_eq": "x-hasura-user-id"
+                      }
+                    },
+                    {
+                      "assigned_to": {
+                        "_is_null": true
+                      }
+                    }
+                  ]
+                },
+                "check": {
+                  "_or": [
+                    {
+                      "assigned_to": {
+                        "_eq": "x-hasura-user-id"
+                      }
+                    },
+                    {
+                      "assigned_to": {
+                        "_is_null": true
+                      }
+                    }
+                  ]
+                },
+                "set": {
+                  "last_updated_by": "x-hasura-user-id"
+                }
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": [
+                  "title",
+                  "description",
+                  "category",
+                  "priority",
+                  "status",
+                  "created_by",
+                  "assigned_to",
+                  "resolved_at",
+                  "closed_at"
+                ],
+                "filter": {},
+                "check": {},
+                "set": {
+                  "last_updated_by": "x-hasura-user-id"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "table": {
+            "schema": "dbo",
+            "name": "ticket_comments"
+          },
+          "object_relationships": [
+            {
+              "name": "ticket",
+              "using": {
+                "foreign_key_constraint_on": "ticket_id"
+              }
+            },
+            {
+              "name": "commenter",
+              "using": {
+                "foreign_key_constraint_on": "commented_by"
+              }
+            }
+          ],
+          "select_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "comment_id",
+                  "ticket_id",
+                  "commented_by",
+                  "comment_text",
+                  "created_at"
+                ],
+                "filter": {
+                  "_and": [
+                    {
+                      "ticket": {
+                        "created_by": {
+                          "_eq": "x-hasura-user-id"
+                        }
+                      }
+                    },
+                    {
+                      "is_internal": {
+                        "_eq": false
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "comment_id",
+                  "ticket_id",
+                  "commented_by",
+                  "comment_text",
+                  "is_internal",
+                  "created_at"
+                ],
+                "filter": {
+                  "_or": [
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_eq": "x-hasura-user-id"
+                        }
+                      }
+                    },
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_is_null": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": "*",
+                "filter": {}
+              }
+            }
+          ],
+          "insert_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "ticket_id",
+                  "comment_text"
+                ],
+                "check": {
+                  "_and": [
+                    {
+                      "ticket": {
+                        "created_by": {
+                          "_eq": "x-hasura-user-id"
+                        }
+                      }
+                    },
+                    {
+                      "is_internal": {
+                        "_eq": false
+                      }
+                    }
+                  ]
+                },
+                "set": {
+                  "commented_by": "x-hasura-user-id",
+                  "is_internal": false
+                }
+              }
+            },
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "ticket_id",
+                  "comment_text",
+                  "is_internal"
+                ],
+                "check": {
+                  "_or": [
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_eq": "x-hasura-user-id"
+                        }
+                      }
+                    },
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_is_null": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                "set": {
+                  "commented_by": "x-hasura-user-id"
+                }
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": [
+                  "ticket_id",
+                  "comment_text",
+                  "is_internal"
+                ],
+                "check": {},
+                "set": {
+                  "commented_by": "x-hasura-user-id"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "table": {
+            "schema": "dbo",
+            "name": "ticket_history"
+          },
+          "object_relationships": [
+            {
+              "name": "ticket",
+              "using": {
+                "foreign_key_constraint_on": "ticket_id"
+              }
+            },
+            {
+              "name": "changed_by_user",
+              "using": {
+                "foreign_key_constraint_on": "changed_by"
+              }
+            }
+          ],
+          "select_permissions": [
+            {
+              "role": "employee",
+              "permission": {
+                "columns": [
+                  "history_id",
+                  "ticket_id",
+                  "field_name",
+                  "old_value",
+                  "new_value",
+                  "changed_by",
+                  "changed_at"
+                ],
+                "filter": {
+                  "ticket": {
+                    "created_by": {
+                      "_eq": "x-hasura-user-id"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "role": "support_engineer",
+              "permission": {
+                "columns": [
+                  "history_id",
+                  "ticket_id",
+                  "field_name",
+                  "old_value",
+                  "new_value",
+                  "changed_by",
+                  "changed_at"
+                ],
+                "filter": {
+                  "_or": [
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_eq": "x-hasura-user-id"
+                        }
+                      }
+                    },
+                    {
+                      "ticket": {
+                        "assigned_to": {
+                          "_is_null": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "role": "administrator",
+              "permission": {
+                "columns": "*",
+                "filter": {}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

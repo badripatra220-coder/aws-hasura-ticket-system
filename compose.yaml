@@ -1,0 +1,178 @@
+name: support-desk
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres-metadata:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hasura
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: hasura_metadata
+    volumes:
+      - postgres_metadata_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hasura -d hasura_metadata"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+    logging: *default-logging
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required}
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          (/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -C -Q "SELECT 1"
+          || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1") >/dev/null 2>&1
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    networks: [backend]
+    logging: *default-logging
+
+  db-migrate:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      mssql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mssql
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_HASURA_PASSWORD: ${MSSQL_HASURA_PASSWORD:?MSSQL_HASURA_PASSWORD is required}
+      MSSQL_AUTH_PASSWORD: ${MSSQL_AUTH_PASSWORD:?MSSQL_AUTH_PASSWORD is required}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    volumes:
+      - ./database:/migrations:ro
+    entrypoint: ["/bin/sh", "/migrations/init.sh"]
+    restart: "no"
+    networks: [backend]
+    logging: *default-logging
+
+  auth-service:
+    build: ./auth-service
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_HOST: mssql
+      DB_PORT: 1433
+      DB_NAME: SupportDesk
+      DB_USER: auth_app
+      DB_PASSWORD: ${MSSQL_AUTH_PASSWORD}
+      DB_ENCRYPT: "false"
+      DB_TRUST_SERVER_CERTIFICATE: "true"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_ISSUER: support-desk-auth
+      JWT_AUDIENCE: support-desk-api
+      ACCESS_TOKEN_TTL_SECONDS: 900
+      REFRESH_TOKEN_TTL_DAYS: 7
+      REFRESH_TOKEN_PEPPER: ${REFRESH_TOKEN_PEPPER:?REFRESH_TOKEN_PEPPER is required}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [backend]
+    logging: *default-logging
+
+  hasura:
+    image: hasura/graphql-engine:v2.49.2
+    restart: unless-stopped
+    depends_on:
+      postgres-metadata:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      HASURA_GRAPHQL_METADATA_DATABASE_URL: postgres://hasura:${POSTGRES_PASSWORD}@postgres-metadata:5432/hasura_metadata
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET:?HASURA_ADMIN_SECRET is required}
+      HASURA_GRAPHQL_JWT_SECRET: >-
+        {"type":"HS256","key":"${JWT_SECRET}","issuer":"support-desk-auth","audience":"support-desk-api"}
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "false"
+      HASURA_GRAPHQL_DEV_MODE: "false"
+      HASURA_GRAPHQL_ENABLE_TELEMETRY: "false"
+      HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup,http-log,websocket-log
+      HASURA_GRAPHQL_LOG_LEVEL: ${LOG_LEVEL:-info}
+      HASURA_GRAPHQL_CORS_DOMAIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      HASURA_GRAPHQL_INFER_FUNCTION_PERMISSIONS: "false"
+      HASURA_GRAPHQL_ENABLE_REMOTE_SCHEMA_PERMISSIONS: "true"
+      MSSQL_DATABASE_URL: >-
+        Driver={ODBC Driver 18 for SQL Server};Server=tcp:mssql,1433;Database=SupportDesk;Uid=hasura_app;Pwd=${MSSQL_HASURA_PASSWORD};Encrypt=optional;TrustServerCertificate=yes
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+    logging: *default-logging
+
+  hasura-metadata:
+    build:
+      context: ./hasura
+      dockerfile: Dockerfile.metadata
+    depends_on:
+      hasura:
+        condition: service_healthy
+    environment:
+      HASURA_ENDPOINT: http://hasura:8080
+      HASURA_ADMIN_SECRET: ${HASURA_ADMIN_SECRET}
+    restart: "no"
+    networks: [backend]
+    logging: *default-logging
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      hasura-metadata:
+        condition: service_completed_successfully
+    ports:
+      - "3000:8080"
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    networks: [edge, backend]
+    logging: *default-logging
+
+volumes:
+  postgres_metadata_data:
+  mssql_data:
+
+networks:
+  edge:
+  backend:
+    internal: true

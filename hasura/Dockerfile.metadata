@@ -1,0 +1,6 @@
+FROM alpine:3.22
+RUN apk add --no-cache curl jq
+COPY apply-metadata.sh /usr/local/bin/apply-metadata
+COPY metadata /metadata
+RUN chmod +x /usr/local/bin/apply-metadata
+ENTRYPOINT ["/usr/local/bin/apply-metadata"]

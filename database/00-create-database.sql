@@ -1,0 +1,5 @@
+IF DB_ID(N'SupportDesk') IS NULL
+BEGIN
+  CREATE DATABASE SupportDesk;
+END;
+GO

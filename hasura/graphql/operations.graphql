@@ -1,0 +1,40 @@
+query ListTickets {
+  tickets(order_by: {updated_at: desc}) {
+    ticket_id
+    title
+    description
+    category
+    priority
+    status
+    created_at
+    updated_at
+    creator { user_id full_name email role department }
+    assignee { user_id full_name email role department }
+  }
+}
+
+mutation CreateTicket($object: tickets_insert_input!) {
+  insert_tickets_one(object: $object) {
+    ticket_id
+    title
+    status
+  }
+}
+
+mutation UpdateTicket($ticketId: Int!, $changes: tickets_set_input!) {
+  update_tickets_by_pk(pk_columns: {ticket_id: $ticketId}, _set: $changes) {
+    ticket_id
+    status
+    priority
+    assigned_to
+  }
+}
+
+mutation AddComment($object: ticket_comments_insert_input!) {
+  insert_ticket_comments_one(object: $object) {
+    comment_id
+    ticket_id
+    comment_text
+    created_at
+  }
+}

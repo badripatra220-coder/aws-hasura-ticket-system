@@ -1,0 +1,16 @@
+{
+  "name": "aws-hasura-ticket-system",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "lint": "npm --prefix auth-service run lint && npm --prefix frontend run lint",
+    "typecheck": "npm --prefix auth-service run typecheck && npm --prefix frontend run typecheck",
+    "test": "npm --prefix auth-service run test && npm --prefix frontend run test",
+    "build": "npm --prefix auth-service run build && npm --prefix frontend run build",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "up": "docker compose up --build -d",
+    "down": "docker compose down",
+    "logs": "docker compose logs -f --tail=200"
+  },
+  "engines": { "node": ">=22.0.0" }
+}

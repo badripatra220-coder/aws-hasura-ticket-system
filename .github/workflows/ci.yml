@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            auth-service/package-lock.json
+            frontend/package-lock.json
+      - name: Install authentication dependencies
+        run: npm ci --prefix auth-service
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+      - name: Lint, type-check, test, and build
+        run: npm run verify
+      - name: Validate repository configuration
+        run: python3 scripts/verify_repository.py

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: support-desk-config
+  namespace: support-desk
+data:
+  PUBLIC_ORIGIN: https://support.example.com
+  LOG_LEVEL: info
+  SEED_DEMO_DATA: "false"
